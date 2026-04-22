@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>English Adventure — Snakes & Ladders</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --jungle: #1a6b3a;
+    --jungle-light: #2a9d5c;
+    --gold: #f4b942;
+    --sky: #4ecdc4;
+    --coral: #ff6b6b;
+    --purple: #9b5de5;
+    --cream: #fffbf0;
+    --dark: #1a1a2e;
+    --shadow: rgba(0,0,0,0.15);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: linear-gradient(135deg, #0f3d2e 0%, #1a6b3a 40%, #2d9048 100%);
+    min-height: 100vh;
+    font-family: 'Nunito', sans-serif;
+    color: var(--dark);
+    overflow-x: hidden;
+  }
+  /* Decorative leaves */
+  body::before {
+    content: '🌿🍃🌿🍃🌿🍃🌿🍃🌿🍃🌿🍃🌿🍃🌿🍃🌿🍃🌿🍃';
+    position: fixed; top: 0; left: 0; right: 0;
+    font-size: 28px; letter-spacing: 8px;
+    opacity: 0.12; pointer-events: none; z-index: 0;
+    white-space: nowrap; overflow: hidden;
+  }
+
+  .page-title {
+    text-align: center;
+    padding: 24px 16px 8px;
+    position: relative; z-index: 1;
+  }
+  .page-title h1 {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(28px, 5vw, 52px);
+    color: var(--gold);
+    text-shadow: 3px 3px 0 #7a5000, 0 0 30px rgba(244,185,66,0.4);
+    letter-spacing: 2px;
+  }
+  .page-title p {
+    color: #b8f5d0; font-size: 14px; font-weight: 600; margin-top: 4px;
+    letter-spacing: 1px; text-transform: uppercase;
+  }
+
+  .main-layout {
+    display: flex; gap: 16px; padding: 12px 16px 24px;
+    max-width: 1300px; margin: 0 auto;
+    align-items: flex-start; position: relative; z-index: 1;
+  }
+
+  /* ── BOARD ── */
+  .board-wrap {
+    flex: 0 0 auto;
+    background: var(--cream);
+    border-radius: 20px;
+    padding: 12px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.8);
+    border: 4px solid var(--gold);
+  }
+  .board-title {
+    text-align: center;
+    font-family: 'Fredoka One', cursive;
+    font-size: 18px; color: var(--jungle);
+    margin-bottom: 8px;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(10, 56px);
+    grid-template-rows: repeat(10, 56px);
+    gap: 2px;
+    position: relative;
+  }
+  .cell {
+    width: 56px; height: 56px;
+    border-radius: 8px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    cursor: default; position: relative;
+    transition: transform 0.15s;
+    border: 1.5px solid rgba(0,0,0,0.08);
+    user-select: none;
+  }
+  .cell:hover { transform: scale(1.08); z-index: 10; }
+  .cell-num { font-size: 9px; font-weight: 800; opacity: 0.6; line-height: 1; }
+  .cell-icon { font-size: 16px; line-height: 1; }
+  .cell-label { font-size: 8px; text-align: center; line-height: 1.1; max-width: 50px; font-weight: 700; }
+
+  /* Cell types */
+  .cell-normal-light { background: #e8f5e9; }
+  .cell-normal-dark  { background: #c8e6c9; }
+  .cell-snake  { background: linear-gradient(135deg, #ff8a80, #ff5252); color: #fff; border-color: #d32f2f; }
+  .cell-ladder { background: linear-gradient(135deg, #b9f6ca, #00e676); color: #1b5e20; border-color: #2e7d32; }
+  .cell-star   { background: linear-gradient(135deg, #fff9c4, #ffd600); color: #4a3800; border-color: #f9a825; }
+  .cell-wild   { background: linear-gradient(135deg, #e1bee7, #ce93d8); color: #4a148c; border-color: #7b1fa2; }
+  .cell-start  { background: linear-gradient(135deg, #b3e5fc, #03a9f4); color: #01579b; border-color: #0277bd; }
+  .cell-end    { background: linear-gradient(135deg, #ffd700, #ff8c00); color: #fff; border-color: #e65100; }
+
+  /* SVG overlay for snakes & ladders */
+  #svg-overlay {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none; z-index: 5;
+  }
+
+  /* ── SIDE PANEL ── */
+  .side-panel { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 12px; }
+
+  .panel-card {
+    background: rgba(255,255,255,0.95);
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+  }
+  .panel-card h3 {
+    font-family: 'Fredoka One', cursive;
+    font-size: 16px; color: var(--jungle);
+    margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+  }
+
+  /* Level selector */
+  .level-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .level-btn {
+    padding: 8px 4px; border-radius: 10px; border: 2.5px solid transparent;
+    font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 12px;
+    cursor: pointer; text-align: center; transition: all 0.2s;
+  }
+  .level-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+  .level-btn.active { border-color: var(--dark) !important; box-shadow: 0 4px 14px rgba(0,0,0,0.3); }
+  .yr1  { background: #ff8a80; color: #fff; } 
+  .yr2  { background: #ffb74d; color: #fff; }
+  .yr3  { background: #fff176; color: #555; }
+  .yr4  { background: #a5d6a7; color: #1b5e20; }
+  .yr5  { background: #4dd0e1; color: #006064; }
+  .yr6  { background: #ce93d8; color: #4a148c; }
+
+  /* Question card */
+  #question-box {
+    background: linear-gradient(135deg, #1a6b3a, #2a9d5c);
+    border-radius: 14px; padding: 14px;
+    color: #fff; min-height: 120px;
+    display: flex; flex-direction: column; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  #question-box::before {
+    content: '📖'; position: absolute; right: 12px; top: 10px; font-size: 32px; opacity: 0.2;
+  }
+  #question-year { font-size: 10px; font-weight: 800; letter-spacing: 2px; opacity: 0.8; text-transform: uppercase; margin-bottom: 4px; }
+  #question-skill { font-size: 10px; background: rgba(255,255,255,0.2); border-radius: 20px; padding: 2px 8px; display: inline-block; margin-bottom: 8px; }
+  #question-text { font-size: 14px; font-weight: 700; line-height: 1.4; }
+  #question-hint { font-size: 11px; margin-top: 8px; opacity: 0.75; font-style: italic; }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+  .btn {
+    flex: 1; padding: 9px; border: none; border-radius: 10px;
+    font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 13px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+  .btn-draw { background: var(--gold); color: #5a3a00; }
+  .btn-new  { background: var(--sky);  color: #004d40; }
+
+  /* Players */
+  .players-grid { display: flex; flex-direction: column; gap: 8px; }
+  .player-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; border-radius: 10px;
+    background: #f5f5f5; border: 2px solid transparent;
+  }
+  .player-row.current-turn { border-color: var(--gold); background: #fffde7; }
+  .player-token { font-size: 24px; }
+  .player-info { flex: 1; }
+  .player-name { font-weight: 800; font-size: 13px; }
+  .player-pos  { font-size: 11px; color: #666; }
+  .player-square { font-size: 12px; font-weight: 700; background: var(--jungle); color: #fff; padding: 2px 8px; border-radius: 20px; }
+
+  /* Dice */
+  .dice-section { text-align: center; }
+  #dice-display {
+    font-size: 72px; display: block; line-height: 1;
+    cursor: pointer; transition: transform 0.1s;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));
+  }
+  #dice-display:hover { transform: scale(1.1) rotate(10deg); }
+  #dice-display.rolling { animation: diceRoll 0.5s ease; }
+  @keyframes diceRoll {
+    0%   { transform: rotate(0deg) scale(1); }
+    25%  { transform: rotate(-20deg) scale(1.2); }
+    50%  { transform: rotate(20deg) scale(0.9); }
+    75%  { transform: rotate(-10deg) scale(1.1); }
+    100% { transform: rotate(0deg) scale(1); }
+  }
+  #dice-result { font-family: 'Fredoka One', cursive; font-size: 18px; color: var(--jungle); margin-top: 4px; }
+  .btn-roll { background: var(--coral); color: #fff; width: 100%; margin-top: 8px; font-size: 15px; padding: 11px; }
+
+  /* Legend */
+  .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; }
+  .legend-dot { width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0; }
+
+  /* Log */
+  #game-log {
+    max-height: 100px; overflow-y: auto;
+    font-size: 11px; line-height: 1.6;
+    color: #444;
+  }
+  #game-log p { padding: 2px 0; border-bottom: 1px solid #f0f0f0; }
+
+  /* Win overlay */
+  #win-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  #win-overlay.show { display: flex; }
+  .win-card {
+    background: var(--cream); border-radius: 24px; padding: 40px;
+    text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+    border: 4px solid var(--gold); max-width: 360px;
+    animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes popIn { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .win-card h2 { font-family: 'Fredoka One', cursive; font-size: 36px; color: var(--jungle); }
+  .win-card .trophy { font-size: 80px; display: block; }
+  .win-card p { font-size: 16px; margin: 12px 0; color: #333; }
+  .btn-restart { background: var(--gold); color: #4a3000; padding: 14px 30px; font-size: 16px; border-radius: 14px; }
+
+  @media (max-width: 900px) {
+    .main-layout { flex-direction: column; align-items: center; }
+    #board { grid-template-columns: repeat(10, 42px); grid-template-rows: repeat(10, 42px); }
+    .cell { width: 42px; height: 42px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page-title">
+  <h1>🌴 English Adventure 🌴</h1>
+  <p>Snakes & Ladders · TESL Malaysia · Year 1–6</p>
+</div>
+
+<div class="main-layout">
+
+  <!-- BOARD -->
+  <div class="board-wrap">
+    <div class="board-title">🗺️ Pulau Pintar — Island of Words</div>
+    <div id="board" style="position:relative;">
+      <svg id="svg-overlay" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+  </div>
+
+  <!-- SIDE PANEL -->
+  <div class="side-panel">
+
+    <!-- Year Level -->
+    <div class="panel-card">
+      <h3>📚 Select Year Level</h3>
+      <div class="level-grid">
+        <button class="level-btn yr1 active" onclick="setLevel(1)">Year 1<br><span style="font-size:9px;opacity:0.8">Alphabet &amp; Words</span></button>
+        <button class="level-btn yr2" onclick="setLevel(2)">Year 2<br><span style="font-size:9px;opacity:0.8">Sight Words</span></button>
+        <button class="level-btn yr3" onclick="setLevel(3)">Year 3<br><span style="font-size:9px;opacity:0.8">Grammar Basics</span></button>
+        <button class="level-btn yr4" onclick="setLevel(4)">Year 4<br><span style="font-size:9px;opacity:0.8">Sentences</span></button>
+        <button class="level-btn yr5" onclick="setLevel(5)">Year 5<br><span style="font-size:9px;opacity:0.8">Reading</span></button>
+        <button class="level-btn yr6" onclick="setLevel(6)">Year 6<br><span style="font-size:9px;opacity:0.8">Writing</span></button>
+      </div>
+    </div>
+
+    <!-- Question -->
+    <div class="panel-card">
+      <h3>🃏 Question Card</h3>
+      <div id="question-box">
+        <div id="question-year">— Choose Year Level &amp; Draw a Card —</div>
+        <div id="question-skill"></div>
+        <div id="question-text">Click "Draw Card" to get your English challenge!</div>
+        <div id="question-hint"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-draw" onclick="drawCard()">🃏 Draw Card</button>
+        <button class="btn btn-new"  onclick="drawCard()">🔄 New Card</button>
+      </div>
+    </div>
+
+    <!-- Dice + Roll -->
+    <div class="panel-card">
+      <h3>🎲 Roll the Dice</h3>
+      <div class="dice-section">
+        <span id="dice-display" onclick="rollDice()">⚀</span>
+        <div id="dice-result">Click to roll!</div>
+        <button class="btn btn-roll" onclick="rollDice()">🎲 Roll for <span id="current-player-name">Player 1</span></button>
+      </div>
+    </div>
+
+    <!-- Players -->
+    <div class="panel-card">
+      <h3>👥 Players</h3>
+      <div class="players-grid" id="players-grid"></div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn" style="background:#e8f5e9;color:#1b5e20" onclick="resetGame()">🔄 Reset Game</button>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="panel-card">
+      <h3>🗺️ Legend</h3>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#a5d6a7"></div>Normal</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ff8a80"></div>🐍 Snake (slide down)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#b9f6ca"></div>🪜 Ladder (climb up)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fff176"></div>⭐ Star (bonus)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#e1bee7"></div>🃏 Wild Card</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ffd700"></div>🏆 Finish!</div>
+      </div>
+    </div>
+
+    <!-- Game Log -->
+    <div class="panel-card">
+      <h3>📋 Game Log</h3>
+      <div id="game-log"><p>Game ready! Select year level and start rolling.</p></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Win Overlay -->
+<div id="win-overlay">
+  <div class="win-card">
+    <span class="trophy">🏆</span>
+    <h2>Amazing!</h2>
+    <p id="win-text">Player 1 wins the English Adventure!</p>
+    <p style="font-size:13px;color:#666;">You are an English Star! ⭐</p>
+    <button class="btn btn-restart" onclick="resetGame(); document.getElementById('win-overlay').classList.remove('show')">🎮 Play Again</button>
+  </div>
+</div>
+
+<script>
+// ─── BOARD DATA ───────────────────────────────────────────────
+const SNAKES = {
+  17: 7,   32: 10,  54: 34,  64: 40,  87: 24,  93: 73,  99: 78
+};
+const LADDERS = {
+  4: 25,   9: 20,   20: 38,  28: 50,  40: 59,  63: 81,  71: 91
+};
+const STAR_SQUARES   = [5, 15, 25, 35, 45, 55, 65, 75, 85, 95];
+const WILD_SQUARES   = [11, 22, 33, 44, 55, 66, 77, 88];
+
+// ─── QUESTION CARDS ───────────────────────────────────────────
+const CARDS = {
+  1: [
+    { skill:"Speaking", q:"Point to something RED in the classroom and say its name!", hint:"Example: 'This is a red book!'" },
+    { skill:"Listening", q:"Your teacher says 3 colours. Repeat them in order!", hint:"Listen carefully — red, blue, green?" },
+    { skill:"Reading", q:"Read these letters aloud: A, E, I, O, U", hint:"These are vowels!" },
+    { skill:"Speaking", q:"Count from 1 to 10 in English!", hint:"One, two, three..." },
+    { skill:"Writing", q:"Write 3 animal names you know!", hint:"Cat, dog, fish..." },
+    { skill:"Speaking", q:"Name 3 things in your pencil case!", hint:"Pencil, eraser, ruler..." },
+    { skill:"Reading", q:"Read this word: BOOK. Use it in a sentence!", hint:"'I have a book.'" },
+    { skill:"Listening", q:"Listen: your teacher spells a colour. What is it?", hint:"B-L-U-E = ?" },
+  ],
+  2: [
+    { skill:"Reading", q:"Read this sentence: 'The cat is fat.' What does the cat look like?", hint:"Look for the describing word!" },
+    { skill:"Writing", q:"Write a sentence about your family using 'My _____ is _____.'" , hint:"My mother is kind." },
+    { skill:"Speaking", q:"What day is today? Say it in a full sentence!", hint:"'Today is Monday.'" },
+    { skill:"Listening", q:"Listen to 5 sight words. Write any 3 you remember!", hint:"the, and, is, in, you..." },
+    { skill:"Speaking", q:"Describe your friend using 2 adjectives!", hint:"'She is tall and smart.'" },
+    { skill:"Writing", q:"Fill in the blank: 'I _____ to school every day.' (go/goes)", hint:"Think about the subject!" },
+    { skill:"Reading", q:"Read aloud: 'We play in the park after school.'", hint:"Read clearly and slowly." },
+    { skill:"Speaking", q:"What is your favourite food? Say a sentence!", hint:"'My favourite food is...'" },
+  ],
+  3: [
+    { skill:"Grammar", q:"Give 3 examples of ACTION verbs! (running, jumping...)", hint:"What can your body do?" },
+    { skill:"Speaking", q:"Describe your school using 3 nouns!", hint:"'My school has a library, a canteen...'" },
+    { skill:"Writing", q:"Write 2 sentences: one using HAS and one using HAVE.", hint:"'She has a cat. I have a dog.'" },
+    { skill:"Grammar", q:"Is 'beautiful' a noun, verb, or adjective? Use it in a sentence!", hint:"It describes something!" },
+    { skill:"Speaking", q:"Tell a 2-sentence story about a cat and a fish!", hint:"'Once there was a cat. It saw a fish...'" },
+    { skill:"Reading", q:"Read: 'The big brown monkey climbed the tall tree.' How many adjectives?", hint:"Count the describing words!" },
+    { skill:"Grammar", q:"Change to plural: child, leaf, mouse", hint:"children, leaves, mice" },
+    { skill:"Writing", q:"Write a question using WHERE and answer it!", hint:"'Where is the library? It is near the office.'" },
+  ],
+  4: [
+    { skill:"Grammar", q:"Put into Past Tense: 'She walk to school every day.'", hint:"Add -ed or use irregular form?" },
+    { skill:"Speaking", q:"Make a sentence using BECAUSE to explain why you like school!", hint:"'I like school because...'" },
+    { skill:"Writing", q:"Write 3 sentences about what you did yesterday!", hint:"Use past tense verbs!" },
+    { skill:"Grammar", q:"Spot the error: 'He don't like vegetables.' Fix it!", hint:"Subject-verb agreement!" },
+    { skill:"Reading", q:"What is the main idea? 'Rania loves animals. She has a cat, a fish, and a rabbit.'", hint:"Look at all the sentences together." },
+    { skill:"Speaking", q:"Compare 2 animals using BIGGER, FASTER or SMARTER!", hint:"'A cheetah is faster than a turtle.'" },
+    { skill:"Writing", q:"Write a question, an exclamation, and a statement!", hint:"3 different punctuation marks!" },
+    { skill:"Grammar", q:"Use conjunctions: AND, BUT, OR — in one sentence about food!", hint:"'I like rice and noodles but not...' " },
+  ],
+  5: [
+    { skill:"Reading", q:"Read this: 'Amir studied hard every night. Finally, he scored straight As.' What is the moral?", hint:"Hard work pays off!" },
+    { skill:"Speaking", q:"Give your opinion: 'Should students use phones in class?' Say 2 reasons!", hint:"'I think... because...' " },
+    { skill:"Writing", q:"Write a topic sentence for a paragraph about Malaysian food!", hint:"'Malaysia is famous for its delicious food...'" },
+    { skill:"Grammar", q:"Identify the idiom in: 'She was over the moon when she passed.' What does it mean?", hint:"Very happy!" },
+    { skill:"Speaking", q:"Retell in 3 sentences: A student forgot her homework. The teacher was disappointed.", hint:"Use past tense!" },
+    { skill:"Reading", q:"What does CONTEXT CLUE tell us about the underlined word? 'The parched hikers gulped down water eagerly.'", hint:"What does PARCHED mean?" },
+    { skill:"Writing", q:"Write 3 supporting details for: 'Exercise is important for students.'", hint:"Body, mind, energy..." },
+    { skill:"Grammar", q:"Change to Reported Speech: He said, 'I am hungry.'", hint:"He said that he was hungry." },
+  ],
+  6: [
+    { skill:"Writing", q:"Write a 3-sentence introduction for an essay: 'The Importance of Reading'", hint:"Hook → Background → Thesis" },
+    { skill:"Grammar", q:"Identify: Active or Passive? 'The book was read by the student.'", hint:"Who is doing the action?" },
+    { skill:"Speaking", q:"Give a 30-second speech: Why should Malaysians be proud of their culture?", hint:"Think of food, festivals, traditions!" },
+    { skill:"Writing", q:"Write a concluding sentence for: 'Technology helps students learn better.'", hint:"Restate and add insight." },
+    { skill:"Reading", q:"Infer the character's feeling: 'Lim stared at the empty trophy shelf and sighed deeply.'", hint:"Disappointed? Sad? Why?" },
+    { skill:"Grammar", q:"Use a simile AND a metaphor to describe the ocean!", hint:"'The ocean is like... / The ocean is a...'" },
+    { skill:"Speaking", q:"Persuade your group: 'We should plant more trees in school.' Use 3 points!", hint:"Facts, feelings, call to action!" },
+    { skill:"Writing", q:"Write a diary entry (3 sentences) from a bird's point of view!", hint:"'Dear Diary, today I flew over...'" },
+  ]
+};
+
+// ─── GAME STATE ───────────────────────────────────────────────
+const DICE_FACES = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+const PLAYERS = [
+  { name:'Player 1', token:'🐯', pos:0 },
+  { name:'Player 2', token:'🐸', pos:0 },
+  { name:'Player 3', token:'🦋', pos:0 },
+  { name:'Player 4', token:'🦁', pos:0 },
+];
+let currentPlayer = 0;
+let currentLevel  = 1;
+let rolling = false;
+
+// ─── BUILD BOARD ───────────────────────────────────────────────
+function buildBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '<svg id="svg-overlay" xmlns="http://www.w3.org/2000/svg"></svg>';
+  const CELL_SIZE = 58; // 56px + 2px gap
+
+  for (let row = 0; row < 10; row++) {
+    for (let col = 0; col < 10; col++) {
+      const isRightToLeft = (9 - row) % 2 === 0;
+      const c = isRightToLeft ? (9 - col) : col;
+      const num = (9 - row) * 10 + c + 1;
+
+      let cls = (num + row) % 2 === 0 ? 'cell-normal-light' : 'cell-normal-dark';
+      let icon = '', label = '';
+
+      if (num === 1)   { cls = 'cell-start'; icon = '🚀'; label = 'START'; }
+      if (num === 100) { cls = 'cell-end';   icon = '🏆'; label = 'FINISH'; }
+      if (SNAKES[num]) { cls = 'cell-snake';  icon = '🐍'; label = `→${SNAKES[num]}`; }
+      if (LADDERS[num]){ cls = 'cell-ladder'; icon = '🪜'; label = `→${LADDERS[num]}`; }
+      if (STAR_SQUARES.includes(num) && !SNAKES[num] && !LADDERS[num]) { cls = 'cell-star'; icon = '⭐'; label = 'BONUS'; }
+      if (WILD_SQUARES.includes(num) && !SNAKES[num] && !LADDERS[num]) { cls = 'cell-wild'; icon = '🃏'; label = 'WILD'; }
+
+      const cell = document.createElement('div');
+      cell.className = `cell ${cls}`;
+      cell.id = `cell-${num}`;
+      cell.innerHTML = `<span class="cell-num">${num}</span><span class="cell-icon">${icon}</span><span class="cell-label">${label}</span>`;
+      board.appendChild(cell);
+    }
+  }
+  drawConnectors();
+  renderPlayers();
+}
+
+function cellCenter(num) {
+  const el = document.getElementById(`cell-${num}`);
+  if (!el) return {x:0,y:0};
+  const brd = document.getElementById('board').getBoundingClientRect();
+  const r   = el.getBoundingClientRect();
+  return { x: r.left - brd.left + r.width/2, y: r.top - brd.top + r.height/2 };
+}
+
+function drawConnectors() {
+  const svg = document.getElementById('svg-overlay');
+  svg.innerHTML = '';
+  const W = document.getElementById('board').offsetWidth;
+  const H = document.getElementById('board').offsetHeight;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.style.width = W + 'px'; svg.style.height = H + 'px';
+
+  // Snakes
+  Object.entries(SNAKES).forEach(([from, to]) => {
+    const a = cellCenter(+from), b = cellCenter(+to);
+    const mid = { x:(a.x+b.x)/2 + 20, y:(a.y+b.y)/2 };
+    const path = `M${a.x},${a.y} Q${mid.x},${mid.y} ${b.x},${b.y}`;
+    const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d', path);
+    p.setAttribute('stroke','#d32f2f'); p.setAttribute('stroke-width','5');
+    p.setAttribute('fill','none'); p.setAttribute('stroke-dasharray','8,4');
+    p.setAttribute('opacity','0.75');
+    svg.appendChild(p);
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',b.x); c.setAttribute('cy',b.y); c.setAttribute('r',5);
+    c.setAttribute('fill','#d32f2f');
+    svg.appendChild(c);
+  });
+
+  // Ladders
+  Object.entries(LADDERS).forEach(([from, to]) => {
+    const a = cellCenter(+from), b = cellCenter(+to);
+    const line = (dx) => {
+      const l = document.createElementNS('http://www.w3.org/2000/svg','line');
+      l.setAttribute('x1',a.x+dx); l.setAttribute('y1',a.y);
+      l.setAttribute('x2',b.x+dx); l.setAttribute('y2',b.y);
+      l.setAttribute('stroke','#2e7d32'); l.setAttribute('stroke-width','4');
+      l.setAttribute('opacity','0.8');
+      svg.appendChild(l);
+    };
+    line(-5); line(5);
+    for (let i=1; i<=4; i++) {
+      const t = i/5;
+      const rx = a.x + (b.x-a.x)*t, ry = a.y + (b.y-a.y)*t;
+      const rung = document.createElementNS('http://www.w3.org/2000/svg','line');
+      rung.setAttribute('x1',rx-7); rung.setAttribute('y1',ry);
+      rung.setAttribute('x2',rx+7); rung.setAttribute('y2',ry);
+      rung.setAttribute('stroke','#2e7d32'); rung.setAttribute('stroke-width','3');
+      rung.setAttribute('opacity','0.8');
+      svg.appendChild(rung);
+    }
+  });
+}
+
+// ─── PLAYER RENDERING ─────────────────────────────────────────
+function renderPlayers() {
+  // Update grid
+  const grid = document.getElementById('players-grid');
+  grid.innerHTML = '';
+  PLAYERS.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'player-row' + (i === currentPlayer ? ' current-turn' : '');
+    d.innerHTML = `<span class="player-token">${p.token}</span>
+      <div class="player-info">
+        <div class="player-name">${p.name}</div>
+        <div class="player-pos">Square ${p.pos || 0}</div>
+      </div>
+      <span class="player-square">${p.pos || 'START'}</span>`;
+    grid.appendChild(d);
+  });
+  document.getElementById('current-player-name').textContent = PLAYERS[currentPlayer].name;
+
+  // Put tokens on board
+  document.querySelectorAll('.player-token-board').forEach(e => e.remove());
+  PLAYERS.forEach((p, i) => {
+    if (p.pos < 1) return;
+    const cell = document.getElementById(`cell-${p.pos}`);
+    if (!cell) return;
+    const tok = document.createElement('span');
+    tok.className = 'player-token-board';
+    tok.textContent = p.token;
+    tok.style.cssText = `position:absolute;font-size:14px;z-index:20;top:${2 + i*4}px;right:${2+i*4}px;pointer-events:none;filter:drop-shadow(1px 1px 2px rgba(0,0,0,0.5));`;
+    cell.appendChild(tok);
+  });
+}
+
+// ─── DICE ─────────────────────────────────────────────────────
+function rollDice() {
+  if (rolling) return;
+  rolling = true;
+  const disp = document.getElementById('dice-display');
+  const res  = document.getElementById('dice-result');
+  disp.classList.add('rolling');
+  let ticks = 0;
+  const iv = setInterval(() => {
+    disp.textContent = DICE_FACES[Math.floor(Math.random()*6)];
+    if (++ticks >= 12) {
+      clearInterval(iv);
+      disp.classList.remove('rolling');
+      const roll = Math.floor(Math.random()*6)+1;
+      disp.textContent = DICE_FACES[roll-1];
+      res.textContent  = `Rolled a ${roll}!`;
+      movePlayer(roll);
+      rolling = false;
+    }
+  }, 60);
+}
+
+function movePlayer(roll) {
+  const p = PLAYERS[currentPlayer];
+  let newPos = p.pos + roll;
+  if (newPos > 100) newPos = 100 - (newPos - 100);
+
+  log(`${p.token} ${p.name} rolled ${roll} → Square ${newPos}`);
+
+  p.pos = newPos;
+  renderPlayers();
+
+  setTimeout(() => {
+    if (SNAKES[newPos]) {
+      log(`🐍 Oh no! Snake on ${newPos}! Slide to ${SNAKES[newPos]}.`);
+      p.pos = SNAKES[newPos];
+      renderPlayers();
+    } else if (LADDERS[newPos]) {
+      log(`🪜 Ladder on ${newPos}! Climb to ${LADDERS[newPos]}!`);
+      p.pos = LADDERS[newPos];
+      renderPlayers();
+    } else if (STAR_SQUARES.includes(newPos)) {
+      log(`⭐ Bonus square! Answer correctly to earn extra protection!`);
+    } else if (WILD_SQUARES.includes(newPos)) {
+      log(`🃏 Wild Card! Teacher draws a special challenge!`);
+    }
+
+    if (p.pos >= 100) {
+      document.getElementById('win-text').textContent = `${p.token} ${p.name} wins the English Adventure!`;
+      document.getElementById('win-overlay').classList.add('show');
+      log(`🏆 ${p.name} WON THE GAME!`);
+      return;
+    }
+
+    currentPlayer = (currentPlayer + 1) % PLAYERS.length;
+    renderPlayers();
+  }, 600);
+}
+
+// ─── QUESTION CARDS ───────────────────────────────────────────
+function setLevel(yr) {
+  currentLevel = yr;
+  document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.level-btn')[yr-1].classList.add('active');
+  drawCard();
+}
+
+function drawCard() {
+  const pool = CARDS[currentLevel];
+  const card = pool[Math.floor(Math.random()*pool.length)];
+  const yearColors = ['#ff5252','#ff9800','#fbc02d','#43a047','#0097a7','#8e24aa'];
+  document.getElementById('question-year').textContent = `YEAR ${currentLevel}`;
+  document.getElementById('question-skill').textContent = `📌 ${card.skill}`;
+  document.getElementById('question-text').textContent  = card.q;
+  document.getElementById('question-hint').textContent  = `💡 Hint: ${card.hint}`;
+  const box = document.getElementById('question-box');
+  box.style.background = `linear-gradient(135deg, ${yearColors[currentLevel-1]}, ${yearColors[currentLevel-1]}cc)`;
+}
+
+// ─── LOG ──────────────────────────────────────────────────────
+function log(msg) {
+  const el = document.getElementById('game-log');
+  const p  = document.createElement('p');
+  p.textContent = msg;
+  el.insertBefore(p, el.firstChild);
+}
+
+// ─── RESET ────────────────────────────────────────────────────
+function resetGame() {
+  PLAYERS.forEach(p => p.pos = 0);
+  currentPlayer = 0;
+  document.getElementById('dice-display').textContent = '⚀';
+  document.getElementById('dice-result').textContent  = 'Click to roll!';
+  document.getElementById('game-log').innerHTML = '<p>Game reset! Ready to play.</p>';
+  renderPlayers();
+}
+
+// ─── INIT ─────────────────────────────────────────────────────
+window.onload = () => {
+  buildBoard();
+  drawCard();
+};
+window.onresize = () => { drawConnectors(); };
+</script>
+</body>
+</html>
